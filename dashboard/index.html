@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hermes Live</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #0a0e14;
+            --bg-1: #11161f;
+            --bg-2: #161c28;
+            --bg-3: #1c2433;
+            --fg: #e6edf3;
+            --fg-muted: #7d8694;
+            --fg-dim: #4a5568;
+            --accent: #4dd0e1;
+            --accent-dim: #2a8c98;
+            --accent-glow: rgba(77, 208, 225, 0.25);
+            --success: #3fb950;
+            --warning: #d29922;
+            --danger: #f85149;
+            --border: #232c3d;
+            --radius: 14px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            --mono: ui-monospace, 'SF Mono', 'Roboto Mono', monospace;
+        }
+        html, body { height: 100%; }
+        body {
+            font-family: var(--font);
+            background:
+                radial-gradient(1200px 600px at 50% -10%, rgba(77,208,225,0.06), transparent 60%),
+                var(--bg);
+            color: var(--fg);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ============ TOP BAR ============ */
+        .topbar {
+            height: 56px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(17, 22, 31, 0.7);
+            backdrop-filter: blur(12px);
+            position: relative; z-index: 10;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.3px; }
+        .brand .mark {
+            width: 26px; height: 26px; border-radius: 7px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+            display: grid; place-items: center; color: #06121a; font-weight: 800; font-size: 14px;
+            box-shadow: 0 0 18px var(--accent-glow);
+        }
+        .brand .sub { color: var(--fg-dim); font-weight: 400; font-size: 0.8rem; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+        .pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+            background: var(--bg-2); border: 1px solid var(--border); color: var(--fg-muted);
+        }
+        .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-dim); }
+        .pill.connected { color: var(--success); border-color: rgba(63,185,80,0.3); }
+        .pill.connected .dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .pill.disconnected { color: var(--danger); border-color: rgba(248,81,73,0.3); }
+        .pill.disconnected .dot { background: var(--danger); }
+        .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+        .badge {
+            font-size: 0.68rem; padding: 3px 8px; border-radius: 6px;
+            background: var(--bg-2); border: 1px solid var(--border); color: var(--fg-muted);
+        }
+        .badge.ok { color: var(--accent); border-color: rgba(77,208,225,0.3); }
+        .badge.warn { color: var(--warning); border-color: rgba(210,153,34,0.3); }
+
+        /* ============ LAYOUT ============ */
+        .app {
+            display: grid;
+            grid-template-columns: 300px 1fr 340px;
+            grid-template-rows: 1fr 180px;
+            grid-template-areas:
+                "conv hero task"
+                "conv activity task";
+            height: calc(100vh - 56px);
+            gap: 14px; padding: 14px;
+        }
+        .panel {
+            background: var(--bg-1);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            display: flex; flex-direction: column; overflow: hidden;
+            min-height: 0;
+        }
+        .panel-head {
+            padding: 11px 15px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.8px;
+            text-transform: uppercase; color: var(--fg-muted);
+            border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;
+        }
+        .panel-body { flex: 1; overflow-y: auto; padding: 12px; min-height: 0; }
+
+        /* ============ CENTER HERO ============ */
+        .hero { grid-area: hero; align-items: center; justify-content: center; position: relative; }
+        .hero-inner {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            width: 100%; max-width: 640px; padding: 20px; gap: 18px; text-align: center;
+        }
+        .orb-wrap { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
+        .orb-ring {
+            position: absolute; inset: 0; border-radius: 50%;
+            border: 2px solid var(--accent-dim); opacity: 0.4;
+        }
+        .orb-ring.r2 { inset: 22px; border-color: var(--accent-dim); opacity: 0.25; }
+        .orb-ring.r3 { inset: 44px; border-color: var(--accent-dim); opacity: 0.15; }
+        .orb {
+            width: 110px; height: 110px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #2a3a4a, #0e151f);
+            border: 1px solid var(--border);
+            display: grid; place-items: center;
+            position: relative; z-index: 2;
+            transition: all 0.4s ease;
+        }
+        .orb .core { width: 54px; height: 54px; border-radius: 50%; background: var(--accent-dim); opacity: 0.5; transition: all 0.4s; }
+        /* state visuals */
+        .state-listening .orb-ring { border-color: var(--accent); opacity: 0.6; animation: ringPulse 1.6s ease-out infinite; }
+        .state-listening .orb-ring.r2 { animation-delay: 0.4s; }
+        .state-listening .orb-ring.r3 { animation-delay: 0.8s; }
+        .state-listening .orb .core { background: var(--accent); opacity: 0.9; box-shadow: 0 0 30px var(--accent-glow); }
+        .state-transcribing .orb .core { background: var(--warning); opacity: 0.7; }
+        .state-thinking .orb .core { background: var(--accent); opacity: 0.8; animation: orbSpin 1.4s linear infinite; }
+        .state-speaking .orb .core { background: var(--accent); opacity: 1; box-shadow: 0 0 40px var(--accent-glow); }
+        .state-working .orb .core { background: var(--warning); opacity: 0.85; box-shadow: 0 0 24px rgba(210,153,34,0.3); }
+        .state-error .orb .core { background: var(--danger); opacity: 0.9; box-shadow: 0 0 30px rgba(248,81,73,0.3); }
+        .state-interrupted .orb .core { background: var(--fg-dim); }
+
+        @keyframes ringPulse {
+            0% { transform: scale(1); opacity: 0.6; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        @keyframes orbSpin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.15); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+
+        .waveform { width: 100%; max-width: 420px; height: 56px; display: block; }
+        .state-label {
+            font-size: 0.78rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+            color: var(--accent); min-height: 18px;
+        }
+        .state-label.err { color: var(--danger); }
+        .transcript {
+            min-height: 24px; font-size: 1.05rem; color: var(--fg); max-width: 520px;
+            line-height: 1.5; opacity: 0.95;
+        }
+        .transcript .placeholder { color: var(--fg-dim); font-size: 0.9rem; }
+        .hermes-response {
+            font-size: 0.95rem; color: var(--fg-muted); max-width: 520px; line-height: 1.55;
+            border-left: 2px solid var(--accent-dim); padding-left: 12px; text-align: left;
+            min-height: 20px;
+        }
+        .mic-hint {
+            font-size: 0.78rem; color: var(--warning); background: rgba(210,153,34,0.1);
+            border: 1px solid rgba(210,153,34,0.3); border-radius: 8px; padding: 8px 12px;
+        }
+
+        /* ============ MIC BUTTON ============ */
+        .mic-btn {
+            width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+            color: #06121a; font-size: 22px; display: grid; place-items: center;
+            box-shadow: 0 0 22px var(--accent-glow); transition: transform 0.15s, box-shadow 0.2s;
+            touch-action: none; user-select: none;
+        }
+        .mic-btn:hover { transform: scale(1.05); }
+        .mic-btn:active, .mic-btn.active { transform: scale(0.94); background: var(--warning); box-shadow: 0 0 28px rgba(210,153,34,0.4); }
+        .mic-btn.speaking { background: var(--success); box-shadow: 0 0 28px rgba(63,185,80,0.4); }
+
+        /* ============ CONVERSATION ============ */
+        .msg { margin-bottom: 14px; display: flex; flex-direction: column; gap: 4px; }
+        .msg .who { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+        .msg.user .who { color: var(--accent); }
+        .msg.hermes .who { color: var(--success); }
+        .msg .bubble {
+            background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px;
+            padding: 10px 13px; font-size: 0.88rem; line-height: 1.5; color: var(--fg);
+            white-space: pre-wrap; word-break: break-word;
+        }
+        .msg.user .bubble { border-color: rgba(77,208,225,0.2); }
+        .msg.hermes .bubble { border-color: rgba(63,185,80,0.2); }
+
+        /* ============ TASK TREE ============ */
+        .task-empty { color: var(--fg-dim); font-size: 0.82rem; text-align: center; padding: 30px 10px; }
+        .task-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+        .task-card .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+        .task-card .name { font-size: 0.82rem; font-weight: 600; color: var(--fg); line-height: 1.4; }
+        .task-card .id { font-family: var(--mono); font-size: 0.65rem; color: var(--fg-dim); }
+        .sstate { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 5px; }
+        .sstate.created { background: rgba(77,208,225,0.15); color: var(--accent); }
+        .sstate.running, .sstate.working { background: rgba(210,153,34,0.15); color: var(--warning); }
+        .sstate.completed { background: rgba(63,185,80,0.15); color: var(--success); }
+        .sstate.failed { background: rgba(248,81,73,0.15); color: var(--danger); }
+        .sstate.cancelled { background: rgba(125,134,148,0.15); color: var(--fg-muted); }
+        .tree { margin-top: 6px; }
+        .node { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 0.78rem; border-left: 1px solid var(--border); padding-left: 12px; margin-left: 4px; }
+        .node .ic { width: 14px; text-align: center; }
+        .node.agent .ic { color: var(--success); }
+        .node.tool .ic { color: var(--accent); }
+        .node .label { color: var(--fg); font-family: var(--mono); font-size: 0.74rem; }
+        .node .dur { margin-left: auto; color: var(--fg-dim); font-size: 0.68rem; font-family: var(--mono); }
+        .node .nst { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; }
+        .node .nst.running { background: rgba(210,153,34,0.2); color: var(--warning); }
+        .node .nst.completed { background: rgba(63,185,80,0.2); color: var(--success); }
+        .node .nst.failed { background: rgba(248,81,73,0.2); color: var(--danger); }
+        .task-stop {
+            background: transparent; border: 1px solid var(--border); color: var(--fg-muted);
+            border-radius: 6px; padding: 3px 8px; font-size: 0.66rem; cursor: pointer; transition: all 0.15s;
+        }
+        .task-stop:hover { border-color: var(--danger); color: var(--danger); }
+
+        /* ============ ACTIVITY ============ */
+        .evt { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 0.74rem; border-bottom: 1px solid rgba(35,44,61,0.5); }
+        .evt .t { color: var(--fg-dim); font-family: var(--mono); font-size: 0.66rem; flex-shrink: 0; }
+        .evt .ty { font-weight: 700; flex-shrink: 0; min-width: 70px; }
+        .evt .d { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .evt.tool .ty { color: var(--accent); }
+        .evt.agent .ty { color: var(--success); }
+        .evt.task .ty { color: var(--warning); }
+        .evt.message .ty { color: var(--accent); }
+        .evt.error .ty { color: var(--danger); }
+        .evt.system .ty { color: var(--fg-dim); }
+
+        /* ============ MOBILE FAB + RESPONSIVE ============ */
+        .mic-fab { display: none; }
+        @media (max-width: 980px) {
+            .app {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr auto auto;
+                grid-template-areas: "hero" "conv" "task";
+                height: calc(100vh - 56px);
+                overflow-y: auto;
+            }
+            .hero { min-height: 56vh; }
+            .panel.conv, .panel.task { max-height: 40vh; }
+            .panel.activity { display: none; }
+            .topbar .badges { display: none; }
+            .mic-fab {
+                display: grid; position: fixed; bottom: 22px; right: 22px; z-index: 50;
+                place-items: center; width: 64px; height: 64px; border-radius: 50%;
+                background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+                box-shadow: 0 6px 24px rgba(0,0,0,0.4), 0 0 22px var(--accent-glow);
+                border: none; cursor: pointer; font-size: 26px; color: #06121a;
+            }
+        }
+
+        /* scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--fg-dim); }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="brand">
+            <div class="mark">H</div>
+            HERMES <span class="sub">LIVE</span>
+        </div>
+        <div class="topbar-right">
+            <div class="badges" id="badges"></div>
+            <span class="pill disconnected" id="connPill"><span class="dot"></span><span id="connText">…</span></span>
+        </div>
+    </div>
+
+    <div class="app" id="app">
+        <!-- LEFT: CONVERSATION -->
+        <div class="panel conv" style="grid-area: conv;">
+            <div class="panel-head">Conversation</div>
+            <div class="panel-body" id="convBody">
+                <div class="task-empty">No conversation yet. Tap the mic and speak.</div>
+            </div>
+        </div>
+
+        <!-- CENTER: HERO -->
+        <div class="panel hero" id="heroPanel" style="grid-area: hero;">
+            <div class="hero-inner" id="heroInner">
+                <div class="orb-wrap" id="orbWrap">
+                    <div class="orb-ring"></div>
+                    <div class="orb-ring r2"></div>
+                    <div class="orb-ring r3"></div>
+                    <div class="orb"><div class="core"></div></div>
+                </div>
+                <canvas class="waveform" id="waveform" width="420" height="56"></canvas>
+                <div class="state-label" id="stateLabel">Ready</div>
+                <div class="transcript" id="transcript"><span class="placeholder">Tap the mic and say “Hermes…”</span></div>
+                <div class="hermes-response" id="hermesResponse"></div>
+                <div class="mic-hint" id="micHint" style="display:none;"></div>
+            </div>
+            <button class="mic-btn" id="micBtn" style="position:absolute; bottom:22px; left:50%; transform:translateX(-50%);" onclick="toggleVoice()">🎤</button>
+        </div>
+
+        <!-- RIGHT: TASK -->
+        <div class="panel task" style="grid-area: task;">
+            <div class="panel-head">Live Task <button class="task-stop" id="globalStop" style="display:none;" onclick="stopCurrentTask()">Stop</button></div>
+            <div class="panel-body" id="taskBody">
+                <div class="task-empty">No active task. Voice commands that trigger actions appear here.</div>
+            </div>
+        </div>
+
+        <!-- BOTTOM: ACTIVITY -->
+        <div class="panel activity" style="grid-area: activity;">
+            <div class="panel-head">Activity</div>
+            <div class="panel-body" id="activityBody">
+                <div class="task-empty">Waiting for events…</div>
+            </div>
+        </div>
+    </div>
+
+    <button class="mic-fab" id="micFab" onclick="toggleVoice()">🎤</button>
+
+    <script>
+    // ===== Config =====
+    const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/ws`;
+    const API_BASE = `/api/v1`;
+    const TOKEN = localStorage.getItem('hermes_token') || 'hermes-live-mvp-key';
+    const authHeaders = () => ({ 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' });
+
+    // ===== State =====
+    const App = {
+        ws: null,
+        voiceState: 'ready',
+        voiceSessionId: null,
+        voiceActive: false,
+        micStream: null,
+        mediaRecorder: null,
+        conversation: [],      // {role, text}
+        tasks: new Map(),
+        activeTaskId: null,
+        reconnect: 0,
+    };
+
+    // ===== DOM =====
+    const $ = (id) => document.getElementById(id);
+    const els = {
+        app: $('app'), orbWrap: $('orbWrap'), stateLabel: $('stateLabel'),
+        transcript: $('transcript'), hermesResponse: $('hermesResponse'),
+        micHint: $('micHint'), convBody: $('convBody'), taskBody: $('taskBody'),
+        activityBody: $('activityBody'), connPill: $('connPill'), connText: $('connText'),
+        badges: $('badges'), micBtn: $('micBtn'), globalStop: $('globalStop'),
+        waveform: $('waveform'),
+    };
+
+    // ===== Voice state machine =====
+    const STATE_CLASS = {
+        ready: '', listening: 'state-listening', transcribing: 'state-transcribing',
+        thinking: 'state-thinking', speaking: 'state-speaking', working: 'state-working',
+        error: 'state-error', interrupted: 'state-interrupted',
+    };
+    function setVoiceState(state, label) {
+        App.voiceState = state;
+        els.app.className = 'app ' + (STATE_CLASS[state] || '');
+        els.stateLabel.textContent = (label || state).toUpperCase();
+        els.stateLabel.className = 'state-label' + (state === 'error' ? ' err' : '');
+        els.micBtn.className = 'mic-btn' + (state === 'speaking' ? ' speaking' : (App.voiceActive ? ' active' : ''));
+    }
+
+    // ===== Waveform (mic input visual) =====
+    let audioCtx = null, analyser = null, rafId = null;
+    function drawWaveform(active) {
+        const cv = els.waveform, ctx = cv.getContext('2d');
+        const w = cv.width, h = cv.height;
+        function frame() {
+            ctx.clearRect(0, 0, w, h);
+            const bars = 48, bw = w / bars;
+            for (let i = 0; i < bars; i++) {
+                let amp;
+                if (active && analyser) {
+                    const data = new Uint8Array(analyser.frequencyBinCount);
+                    analyser.getByteFrequencyData(data);
+                    amp = data[i * 2] / 255;
+                } else if (App.voiceState === 'speaking') {
+                    amp = 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 120 + i * 0.4));
+                } else {
+                    amp = 0.04;
+                }
+                const bh = Math.max(2, amp * h);
+                ctx.fillStyle = App.voiceState === 'speaking' ? '#4dd0e1' : (active ? '#4dd0e1' : '#2a3a4a');
+                ctx.fillRect(i * bw + 1, (h - bh) / 2, bw - 2, bh);
+            }
+            rafId = requestAnimationFrame(frame);
+        }
+        if (!rafId) frame();
+    }
+
+    // ===== Connection =====
+    function connect() {
+        App.ws = new WebSocket(WS_URL);
+        App.ws.onopen = () => {
+            setConn(true); App.reconnect = 0; loadStatus();
+            fetch(`${API_BASE}/tasks`).then(r => r.json()).then(d => d.forEach(t => upsertTask(t))).catch(()=>{});
+        };
+        App.ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+        App.ws.onclose = () => {
+            setConn(false);
+            if (App.reconnect < 5) { App.reconnect++; setTimeout(connect, 1000 * App.reconnect); }
+        };
+        App.ws.onerror = () => {};
+    }
+    function setConn(c) {
+        els.connPill.className = 'pill ' + (c ? 'connected' : 'disconnected');
+        els.connText.textContent = c ? 'Live' : 'Off';
+    }
+
+    // ===== Status badges =====
+    function loadStatus() {
+        fetch(`${API_BASE}/voice/status`, { headers: authHeaders() }).then(r => r.json()).then(d => {
+            const stt = d.stt || {};
+            const b = [];
+            b.push(`<span class="badge ${stt.configured ? 'ok' : 'warn'}">STT ${stt.configured ? stt.type : 'mock'}</span>`);
+            b.push(`<span class="badge ok">TTS ${d.tts?.type || 'edge'}</span>`);
+            b.push(`<span class="badge ok">${d.hermes_model || 'default'} @ ${d.hermes_provider || 'cfg'}</span>`);
+            els.badges.innerHTML = b.join('');
+        }).catch(() => {});
+    }
+
+    // ===== Message handling =====
+    function handleMessage(msg) {
+        const { type, payload } = msg;
+        const p = payload || {};
+
+        // Voice state
+        if (type === 'voice.listening') setVoiceState('listening', 'Listening');
+        else if (type === 'voice.transcribing') setVoiceState('transcribing', 'Transcribing');
+        else if (type === 'voice.thinking') setVoiceState('thinking', 'Thinking');
+        else if (type === 'voice.speaking') { setVoiceState('speaking', 'Speaking'); }
+        else if (type === 'voice.idle') setVoiceState(App.activeTaskId ? 'working' : 'ready', App.activeTaskId ? 'Working' : 'Ready');
+        else if (type === 'voice.audio') playVoiceAudio(p.audio);
+        else if (type === 'voice.error') {
+            setVoiceState('error', 'Error');
+            els.stateLabel.textContent = `ERROR: ${p.phase || ''}`;
+            els.micHint.style.display = 'block';
+            els.micHint.textContent = `Voice error (${p.phase}): ${String(p.error || '').slice(0,120)}`;
+        }
+        else if (type === 'voice.session.created') App.voiceSessionId = p.session_id;
+
+        // Conversation
+        else if (type === 'message.user') {
+            const txt = p.text || p.transcript || '(voice)';
+            App.conversation.push({ role: 'user', text: txt });
+            renderConversation();
+            els.transcript.innerHTML = escapeHtml(txt);
+        }
+        else if (type === 'message.hermes') {
+            const txt = p.text || '';
+            App.conversation.push({ role: 'hermes', text: txt });
+            renderConversation();
+            els.hermesResponse.textContent = txt;
+        }
+        else if (type === 'message.delta') {
+            const task = App.tasks.get(p.task_id);
+            if (task) { task.response = (task.response || '') + p.delta; }
+            // also stream into hero response if it's the active task
+            if (p.task_id === App.activeTaskId) els.hermesResponse.textContent = (els.hermesResponse.textContent || '') + p.delta;
+        }
+
+        // Tasks
+        else if (type === 'task.created') {
+            upsertTask({ task_id: p.task_id, status: 'created', prompt: p.prompt, created_at: p.timestamp });
+            App.activeTaskId = p.task_id;
+            setVoiceState('working', 'Working');
+        }
+        else if (type === 'task.started') { updateTask(p.task_id, { status: 'running' }); }
+        else if (type === 'task.completed') { updateTask(p.task_id, { status: 'completed', response: p.response || p.payload?.response }); if (p.task_id===App.activeTaskId) setVoiceState('ready','Ready'); }
+        else if (type === 'task.failed') { updateTask(p.task_id, { status: 'failed', error: p.error || p.payload?.error }); }
+        else if (type === 'task.cancelled' || type === 'task.stopped') { updateTask(p.task_id, { status: 'cancelled' }); }
+
+        // Tools
+        else if (type === 'tool.started') { addNode(p.task_id, 'tool', p.tool, 'running'); addEvent('tool', 'tool.start', p.tool); }
+        else if (type === 'tool.completed') { addNode(p.task_id, 'tool', p.tool, 'completed', p.duration); addEvent('tool', 'tool.done', `${p.tool} (${(p.duration||0).toFixed(2)}s)`); }
+        else if (type === 'tool.failed') { addNode(p.task_id, 'tool', p.tool, 'failed'); addEvent('tool', 'tool.fail', p.tool); }
+
+        // Agents
+        else if (type === 'agent.started' || type === 'agent.spawned') { addNode(p.task_id, 'agent', p.text || 'agent', 'running'); addEvent('agent', 'agent.start', p.text || 'agent'); }
+        else if (type === 'agent.completed') { addNode(p.task_id, 'agent', 'agent', 'completed'); addEvent('agent', 'agent.done', ''); }
+
+        // Conversation telemetry
+        else if (type === 'message.user') { addEvent('message', 'user', (p.text||'').slice(0,60)); }
+        else if (type === 'message.hermes') { addEvent('message', 'hermes', (p.text||'').slice(0,60)); }
+
+        // System
+        else if (type === 'system.connected') addEvent('system', 'connected', '');
+        else if (type === 'system.disconnected') addEvent('system', 'disconnected', '');
+    }
+
+    // ===== Conversation render =====
+    function renderConversation() {
+        const items = App.conversation.slice(-30);
+        if (items.length === 0) { els.convBody.innerHTML = '<div class="task-empty">No conversation yet.</div>'; return; }
+        els.convBody.innerHTML = items.map(m => `
+            <div class="msg ${m.role}">
+                <div class="who">${m.role === 'user' ? 'You' : 'Hermes'}</div>
+                <div class="bubble">${escapeHtml(m.text)}</div>
+            </div>`).join('');
+        els.convBody.scrollTop = els.convBody.scrollHeight;
+    }
+
+    // ===== Task tree =====
+    function upsertTask(t) {
+        const cur = App.tasks.get(t.task_id) || { tools: [], agents: [], response: '' };
+        const merged = { ...cur, ...t, tools: cur.tools, agents: cur.agents };
+        App.tasks.set(t.task_id, merged);
+        renderTasks();
+    }
+    function updateTask(id, upd) {
+        const t = App.tasks.get(id); if (!t) return;
+        App.tasks.set(id, { ...t, ...upd });
+        renderTasks();
+    }
+    function addNode(taskId, kind, name, status, dur) {
+        const t = App.tasks.get(taskId); if (!t) return;
+        const arr = kind === 'agent' ? t.agents : t.tools;
+        const existing = arr.find(n => n.name === name && n.status === 'running');
+        if (existing) { existing.status = status; existing.dur = dur; }
+        else arr.push({ name, status, dur });
+        renderTasks();
+    }
+    function renderTasks() {
+        if (App.tasks.size === 0) { els.taskBody.innerHTML = '<div class="task-empty">No active task.</div>'; els.globalStop.style.display='none'; return; }
+        const tasks = [...App.tasks.values()].slice(-5).reverse();
+        els.taskBody.innerHTML = tasks.map(t => {
+            const nodes = [...(t.agents||[]), ...(t.tools||[])].map(n => `
+                <div class="node ${n.kind || (t.agents.includes(n) ? 'agent' : 'tool')}">
+                    <span class="ic">${n.kind === 'agent' || t.agents.includes(n) ? '◆' : '⚙'}</span>
+                    <span class="label">${escapeHtml(n.name)}</span>
+                    <span class="nst ${n.status}">${n.status}</span>
+                    ${n.dur ? `<span class="dur">${n.dur.toFixed(2)}s</span>` : ''}
+                </div>`).join('');
+            const isActive = t.task_id === App.activeTaskId;
+            return `
+            <div class="task-card">
+                <div class="row">
+                    <div>
+                        <div class="name">${escapeHtml((t.prompt || 'Task').slice(0,90))}</div>
+                        <div class="id">${t.task_id}</div>
+                    </div>
+                    <span class="sstate ${t.status}">${t.status}</span>
+                </div>
+                <div class="tree">${nodes || '<div class="task-empty" style="padding:8px;">Awaiting execution…</div>'}</div>
+                ${isActive && (t.status==='running'||t.status==='created') ? `<button class="task-stop" style="margin-top:8px;" onclick="stopTask('${t.task_id}')">Cancel task</button>` : ''}
+            </div>`;
+        }).join('');
+        els.globalStop.style.display = App.activeTaskId ? 'inline-block' : 'none';
+    }
+    function stopTask(id) {
+        fetch(`${API_BASE}/tasks/${id}/stop`, { method: 'POST', headers: authHeaders() }).catch(()=>{});
+    }
+    function stopCurrentTask() { if (App.activeTaskId) stopTask(App.activeTaskId); }
+
+    // ===== Activity stream (telemetry only) =====
+    function addEvent(kind, type, detail) {
+        const empty = els.activityBody.querySelector('.task-empty');
+        if (empty) empty.remove();
+        const el = document.createElement('div');
+        el.className = `evt ${kind}`;
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        el.innerHTML = `<span class="t">${time}</span><span class="ty">${type}</span><span class="d">${escapeHtml(detail || '')}</span>`;
+        els.activityBody.insertBefore(el, els.activityBody.firstChild);
+        while (els.activityBody.children.length > 80) els.activityBody.removeChild(els.activityBody.lastChild);
+    }
+
+    // ===== Voice control =====
+    async function toggleVoice() {
+        if (App.voiceActive) {
+            await fetch(`${API_BASE}/voice/${App.voiceSessionId}/stop`, { method: 'POST', headers: authHeaders() }).catch(()=>{});
+            App.voiceActive = false; stopMic(); setVoiceState('ready', 'Ready');
+            return;
+        }
+        try {
+            const r = await fetch(`${API_BASE}/voice/session`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ session_id: 'ui-voice' }) });
+            const d = await r.json();
+            App.voiceSessionId = d.session_id; App.voiceActive = true;
+            await startMic();
+        } catch (e) { console.error(e); }
+    }
+    async function startMic() {
+        try {
+            App.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 128;
+            audioCtx.createMediaStreamSource(App.micStream).connect(analyser);
+            drawWaveform(true);
+            App.mediaRecorder = new MediaRecorder(App.micStream);
+            App.mediaRecorder.ondataavailable = async (e) => {
+                if (e.data.size > 0) {
+                    const b64 = await blobToBase64(e.data);
+                    await fetch(`${API_BASE}/voice/${App.voiceSessionId}/audio`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ session_id: App.voiceSessionId, audio: b64, mime_type: e.data.type }) }).catch(()=>{});
+                }
+            };
+            App.mediaRecorder.start(1500);
+            setVoiceState('listening', 'Listening');
+            els.micHint.style.display = 'none';
+        } catch (err) {
+            els.micHint.style.display = 'block';
+            els.micHint.textContent = '🎙 Microphone access denied. Allow mic permission to use voice.';
+            App.voiceActive = false;
+        }
+    }
+    function stopMic() {
+        if (App.mediaRecorder) { try { App.mediaRecorder.stop(); } catch(e){} App.mediaRecorder = null; }
+        if (App.micStream) { App.micStream.getTracks().forEach(t => t.stop()); App.micStream = null; }
+        if (analyser) { try { analyser.disconnect(); } catch(e){} analyser = null; }
+    }
+    function blobToBase64(blob) {
+        return new Promise((res) => { const r = new FileReader(); r.onloadend = () => res(r.result.split(',')[1]); r.readAsDataURL(blob); });
+    }
+
+    // ===== Audio playback =====
+    let audioQueue = [], playing = false;
+    function playVoiceAudio(b64) {
+        const a = new Audio('data:audio/mpeg;base64,' + b64);
+        audioQueue.push(a); if (!playing) playNext();
+    }
+    function playNext() {
+        if (audioQueue.length === 0) { playing = false; return; }
+        playing = true; const a = audioQueue.shift();
+        a.onended = () => { playing = false; playNext(); };
+        a.play().catch(() => { playing = false; playNext(); });
+    }
+
+    // ===== Utils =====
+    function escapeHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    // ===== Init =====
+    setVoiceState('ready', 'Ready');
+    drawWaveform(false);
+    connect();
+    </script>
+</body>
+</html>

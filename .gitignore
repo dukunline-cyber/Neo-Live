@@ -1,0 +1,68 @@
+# ===== Secrets / Credentials (NEVER commit) =====
+.env
+.env.*
+*.env
+.env.local
+.env.production
+
+# API keys, tokens, private keys
+*.key
+*.pem
+id_rsa*
+*.p12
+*.pfx
+auth.json
+secrets.json
+credentials.json
+*.token
+
+# Cloudflare / tunnel secrets
+.cloudflared/
+cf-*.log
+/tmp/cf-*.log
+
+# Runtime secrets (redact)
+runtime/secrets/
+**/secrets/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# ===== Node =====
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# ===== Logs =====
+*.log
+logs/
+__pycache__/
+
+# ===== Local data (sqlite, etc) =====
+*.sqlite
+*.sqlite3
+*.db
+
+# ===== Test artifacts (may contain temp data) =====
+/tmp/test_*.py
+/tmp/*.mp3
+/tmp/*.wav
+
+# ===== Hermes Core (do NOT track — external repo) =====
+.hermes/
