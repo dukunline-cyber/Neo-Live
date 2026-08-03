@@ -6,6 +6,7 @@ Proxies:
   /ws       → gateway WS (127.0.0.1:8643)
 """
 from __future__ import annotations
+import os
 import httpx
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,17 @@ DASHBOARD_URL = "http://127.0.0.1:8080"
 GATEWAY_URL = "http://127.0.0.1:8643"
 
 app = FastAPI()
+
+# CORS for proxy (dashboard + API forwarder). Restricted origins, env-overridable for dev.
+_CORS_RAW = os.getenv("HERMES_LIVE_CORS_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")
+_ALLOWED_ORIGINS = [o.strip() for o in _CORS_RAW.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 @app.get("/health")
 async def health():

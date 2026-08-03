@@ -188,6 +188,26 @@
         .msg.user .bubble { border-color: rgba(77,208,225,0.2); }
         .msg.hermes .bubble { border-color: rgba(63,185,80,0.2); }
 
+        /* ============ TOKEN GATE ============ */
+        .token-gate {
+            position: fixed; inset: 0; z-index: 100; display: none;
+            place-items: center; background: rgba(10,14,20,0.92); backdrop-filter: blur(8px);
+        }
+        .token-gate .box {
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 28px; width: min(380px, 90vw); text-align: center;
+        }
+        .token-gate h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+        .token-gate p { font-size: 0.8rem; color: var(--fg-muted); margin-bottom: 16px; line-height: 1.5; }
+        .token-gate input {
+            width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-2); color: var(--fg); font-family: var(--mono); font-size: 0.85rem; margin-bottom: 12px;
+        }
+        .token-gate button {
+            width: 100%; padding: 10px; border-radius: 8px; border: none; cursor: pointer;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dim)); color: #06121a; font-weight: 700;
+        }
+
         /* ============ TASK TREE ============ */
         .task-empty { color: var(--fg-dim); font-size: 0.82rem; text-align: center; padding: 30px 10px; }
         .task-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
@@ -317,12 +337,26 @@
 
     <button class="mic-fab" id="micFab" onclick="toggleVoice()">🎤</button>
 
+    <!-- TOKEN GATE (no hardcoded fallback; user provides session token) -->
+    <div class="token-gate" id="tokenGate">
+        <div class="box">
+            <h2>Hermes Live</h2>
+            <p>Enter your access token to connect. Stored only in this browser session (localStorage).</p>
+            <input id="tokenInput" type="password" placeholder="access token" autocomplete="off" onkeydown="if(event.key==='Enter')submitToken()" />
+            <button onclick="submitToken()">Connect</button>
+        </div>
+    </div>
+
     <script>
     // ===== Config =====
     const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/ws`;
     const API_BASE = `/api/v1`;
-    const TOKEN = localStorage.getItem('hermes_token') || 'hermes-live-mvp-key';
-    const authHeaders = () => ({ 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' });
+    // Token is NEVER hardcoded in source. It comes from user session (localStorage)
+    // set via the token gate below, or pre-seeded by a secure deploy mechanism.
+    function getToken() {
+        return localStorage.getItem('hermes_token') || '';
+    }
+    const authHeaders = () => ({ 'Authorization': `Bearer ${getToken()}`, 'Content-Type': 'application/json' });
 
     // ===== State =====
     const App = {
@@ -633,9 +667,24 @@
     }
 
     // ===== Init =====
-    setVoiceState('ready', 'Ready');
-    drawWaveform(false);
-    connect();
+    function boot() {
+        if (!getToken()) { showTokenGate(); return; }
+        setVoiceState('ready', 'Ready');
+        drawWaveform(false);
+        connect();
+    }
+    function showTokenGate() {
+        const gate = document.getElementById('tokenGate');
+        gate.style.display = 'grid';
+    }
+    function submitToken() {
+        const v = document.getElementById('tokenInput').value.trim();
+        if (!v) return;
+        localStorage.setItem('hermes_token', v);
+        document.getElementById('tokenGate').style.display = 'none';
+        boot();
+    }
+    boot();
     </script>
 </body>
 </html>
