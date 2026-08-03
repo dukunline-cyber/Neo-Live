@@ -509,7 +509,28 @@ async def voice_interrupt(session_id: str):
     return {"state": sess.state}
 
 
+def _is_loopback(host: str) -> bool:
+    """Loopback hosts allowed without token (local dev)."""
+    h = host.strip().lower()
+    return h in ("127.0.0.1", "localhost", "::1", "ip6-localhost", "[::1]")
+
+
+def _enforce_bind_auth(host: str, token: str):
+    """Refuse to bind external/non-loopback interface without HERMES_LIVE_TOKEN.
+    Loopback (127.0.0.1/localhost/::1) is allowed without token for dev.
+    0.0.0.0 / external IP / non-loopback without token → startup fails.
+    Token is never printed/logged.
+    """
+    if not token and not _is_loopback(host):
+        # Refuse external bind without auth. Do NOT echo token or host details beyond interface type.
+        raise SystemExit(
+            "Refusing to bind to non-loopback interface without HERMES_LIVE_TOKEN. "
+            "Set HERMES_LIVE_TOKEN, or bind to 127.0.0.1/localhost for local development."
+        )
+
+
 def main():
+    _enforce_bind_auth(DEFAULT_HOST, API_TOKEN)
     uvicorn.run("gateway.main:app", host=DEFAULT_HOST, port=DEFAULT_PORT, reload=False, log_level="info")
 
 
